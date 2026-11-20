@@ -19,3 +19,13 @@ venv/
 # 运行数据
 *.log
 sessions/
+
+# Node依赖
+node_modules/
+node_modules.*/
+
+# 压缩包
+*.zip
+
+# Jupyter检查点
+.ipynb_checkpoints/
