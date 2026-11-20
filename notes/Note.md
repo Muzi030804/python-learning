@@ -455,6 +455,7 @@ print(l)
 
 ```python
 # append()   在列表尾部加元素  s.appen(10000)
+# extend(列表)	 把列表中的元素逐个加入	s.extend([1,2,3])
 # insert()   在指定索引前,插入该元素  s.insert(0,92)
 # remove()   移除列表中第一个匹配到的值  s.remove(75)
 # pop()      删除列表中指定索引位置的元素(如果未指引,默认最后一个)  s.pop(2)/s.pop()
@@ -567,6 +568,8 @@ print(new_list)
 #字符串中的每一个字符元素都有其对应的下标,支持正向  反向索引
 #字符串切片    语法: 序列对象[开始索引:结束索引:步长]
 
+删除字符串最后一个字符，最简单的方法是使用切片 `[:-1]`。即s = s[:-1]
+
 ```python
 s = "hello-world"
 print(s[4])
@@ -585,6 +588,26 @@ print(s[-1:-5:-1])
 
 #### 字符串常用方法
 
+'连接符'.join(字符串列表)
+
+作用：把多个字符串连接成一个字符串。
+
+例如：
+
+list_s = ["a", "b", "c"]
+
+' '.join(list_s)
+→ "a b c"
+
+'-'.join(list_s)
+→ "a-b-c"
+
+''.join(list_s)
+→ "abc"
+
+注意：
+join() 中的元素必须是字符串。
+
 ```python
 #find()     查找子串,返回第一次出现的索引位置,找不到返回-1      s.find('Python')
 #count()    统计子串在字符串中出现的次数      s.count('H')
@@ -592,6 +615,7 @@ print(s[-1:-5:-1])
 #lower()    将字符串中所有字母转换为小写      s.lower()
 #split()    将字符串按指定分隔符分割为列表     s.split(' ')			不传参数的 split() 会自动处理连续空白。
 #strip()    去除字符串两端的空白字符或指定字符   s.trip()/strip('s')   默认空格		if message.strip()可以判断是否全为空格
+#lstrip()    删除字符串左侧（开头）的指定字符。	str.lstrip('s')
 #replace()  将字符串的指定子串替换为新的子串    s.replace('H','C')
 #startswith()  检查字符串是否以指定子串开头,返回bool值   s.startswith('P')
 #endswith()     检查字符串是否以指定子串结尾,返回bool值   s.endswith('P')
@@ -903,8 +927,9 @@ s2 = set()      #不可以使用{},{}表示的是空字典,由于集合是无序
 
 #### 常用方法
 
-| add()        | 添加元素到集合                                      | s.add('t')          |
+| 方法         | 描述                                                | 实例                |
 | ------------ | --------------------------------------------------- | ------------------- |
+| add()        | 添加元素到集合                                      | s.add('t')          |
 | remove()     | 移除集合中指定元素(不存在则报错)                    | s.remove('t')       |
 | pop()        | 随机删除集合中的元素并返回                          | e = s.pop()         |
 | clear()      | 清空集合                                            | s.clear()           |
@@ -3499,6 +3524,7 @@ FastAPI是一个现代、快速、高性能的Python Web框架，用来构建API
    fastapi dev "xxx.py"
    或者
    uvicorn xxxx:app --reload 
+   
    reload表示热重载,每次更改代码都会自动重启服务
    不过更推荐在代码中写启动服务
    ```
@@ -3904,6 +3930,55 @@ class Book(BaseModel):
     book_price: int = Field(...,gt=0)
 ```
 
+### Path,Filed和Query区别
+
+这三者声明的是**参数所在的位置**，位置错了接口就拿不到值
+
+| 声明    | 位置                        | 例子                                        |
+| ------- | --------------------------- | ------------------------------------------- |
+| `Path`  | URL 路径的一部分            | `/check/{news_id}`                          |
+| `Query` | `?` 后面的查询字符串        | `/check?newsId=9`                           |
+| `Field` | **Pydantic 模型内部**的字段 | `class X(BaseModel): bio: str = Field(...)` |
+
+**什么时候该用 `Path`**
+
+把参数放进路径时：
+
+```python
+@router.get("/check/{news_id}")
+async def check_favorite(
+    news_id: int = Path(..., alias="newsId"),
+):
+    ...
+```
+
+此时请求是 `/api/favorite/check/9`，`Path` 才对。
+
+**什么时候该用 `Field`**
+
+在请求体模型里加约束时：
+
+```python
+class UserUpdateRequest(BaseModel):
+    bio: str = Field(None, max_length=500, description="个人简介")
+```
+
+它描述的是 JSON 请求体里的字段，不是 URL 参数。
+
+**什么时候该用 `Query`**
+
+把参数放在问号后面（查询字符串）时：
+
+```python
+@router.get("/check")
+async def check_favorite(
+    news_id: int = Query(..., alias="newsId"),
+):
+    ...
+```
+
+此时请求是 `/api/favorite/check?newsId=9`，`Query` 才对
+
 ### 响应类型
 
 默认情况下，FastAPI 会**自动**将路径操作函数返回的 **Python 对象**（字典、列表、Pydantic 模型等），经由 jsonable_encoder 转换为 JSON 兼容格式，并包装为 JSONResponse 返回。这省去了手动序列化的步骤，让开发者能更专注于业务逻辑。
@@ -4149,13 +4224,993 @@ async def get_user_list(commons = Depends(common_parameters)):
     return commons
 ```
 
-### ORM
+### FastAPI 依赖注入（Dependency Injection）
 
-ORM（Object-RelationalMapping，对象关系映射）是一种编程技术，用于在面向对象编程语言和关系型数据库之间建立映射。它允许开发者通过操作对象的方式与数据库进行交互，而无需直接编写复杂的SQL语句。
+#### 1. 核心概念
+依赖注入（DI）是一种设计模式：函数不在内部主动创建或获取所需的外部资源（如数据库连接、当前登录用户），而是通过**参数签名声明所需依赖**，由 FastAPI 框架自动执行依赖函数并将结果“注入”到路由中。
 
-优势：
+#### 2. 语法与类型注解机制
+在参数声明中，类型注解与依赖绑定职责分离：
+* **冒号右侧（类型注解）**：声明形参**预期**接收的返回值类型，用于类型提示、编辑器补全和接口文档。它**不会**让 FastAPI 校验或转换依赖的返回值：即使依赖返回 `dict`，注解写成 `User` 也会原样传入，直到访问 `.id` 时才报 `AttributeError`。
+* **依赖绑定**：通过 `Depends(依赖函数)` 告知框架执行该函数。
 
-➢ 减少重复的 SQL 代码
-➢ 代码更简洁易读
-➢ 自动处理数据库连接和事务
-➢ 自动防止 SQL 注入攻击
+两种标准写法：
+```python
+from typing import Annotated
+from fastapi import Depends
+from sqlalchemy.ext.asyncio import AsyncSession
+
+# 1. 现代标准写法（推荐，使用 Annotated 解耦类型与依赖）
+async def endpoint(db: Annotated[AsyncSession, Depends(get_db)]): ...
+
+# 2. 经典默认值写法
+async def endpoint(db: AsyncSession = Depends(get_db)): ...
+```
+*注意：不可写成 `db: Depends(get_db)`。`Depends(get_db)` 是 `Depends` 类的实例，语法上允许出现在注解位置，但 FastAPI 构建路由时会把它当作类型处理，应用启动即报 `AttributeError: 'Depends' object has no attribute '__mro__'`。依赖必须写在默认值或 `Annotated` 的元数据里。*
+
+#### 3. 典型应用场景
+
+##### 场景一：管理资源生命周期（`yield` 依赖）
+利用 Python 生成器特性，FastAPI 会在进入路由前执行到 `yield` 产出资源；路由处理结束（正常返回或抛出异常）后，再恢复执行 `yield` 之后的代码清理资源，防止连接泄漏。默认 `scope="request"`，清理在响应发送之后执行；如果写成 `Depends(get_db, scope="function")`，则在路由函数结束、响应发出之前执行。
+
+```python
+from typing import AsyncGenerator
+from sqlalchemy.ext.asyncio import AsyncSession
+
+async def get_db() -> AsyncGenerator[AsyncSession, None]:
+    db = async_session_maker()
+    try:
+        yield db
+        await db.commit()       # 正常结束: 提交事务
+    except Exception:
+        await db.rollback()     # 出错: 回滚未提交的修改
+        raise
+    finally:
+        await db.close()        # 无论成功失败都关闭会话
+```
+
+`close()` 只释放会话，不等于提交。只写 `finally: close()` 只能演示资源回收，写操作不会持久化，所以 `commit` 必须显式写出。
+
+##### 场景二：嵌套依赖与接口鉴权
+依赖函数本身也可以通过 `Depends` 接收其他依赖（如提取请求头、获取数据库会话），实现跨接口的鉴权逻辑复用。
+
+```python
+from typing import Annotated
+from fastapi import Depends, Header, HTTPException
+from sqlalchemy.ext.asyncio import AsyncSession
+
+async def get_current_user(
+    authorization: Annotated[str, Header()],
+    db: Annotated[AsyncSession, Depends(get_db)]
+) -> User:
+    user = await verify_token_and_get_user(db, authorization)
+    if not user:
+        raise HTTPException(status_code=401, detail="凭证无效或已过期")
+    return user
+```
+
+#### 4. 为什么不直接调用普通函数？（`Depends` 的核心优势）
+1. **自动清理保障**：直接调用普通函数无法自动触发 `finally` 清理逻辑，每个路由都必须手动编写 `try...finally` 防止连接泄漏；FastAPI 的依赖系统会自动驱动生成器完成资源回收。
+2. **单次请求内的实例缓存**：在同一次 HTTP 请求的依赖树中（例如 `get_current_user` 和路由函数同时声明依赖 `get_db`），FastAPI 默认会缓存同一依赖在当前请求中的执行结果，使两者共享同一个数据库会话实例，避免重复建立连接以及不同会话间的事务隔离问题。
+3. **解耦与可测试性**：业务路由与底层资源实现完全解耦，编写单元测试时可通过 `app.dependency_overrides` 将真实数据库或外部服务一键替换为模拟对象（Mock）。
+
+## ORM
+
+（Object Relational Mapping），对象关系映射
+
+### 完整示例代码
+
+ORM 将 Python 类与数据库表建立映射：类对应表，对象对应记录，映射属性对应字段。它便于用 Python 对象组织数据库操作，但仍需要明确查询、事务和连接管理；并非所有操作都能自动处理。
+
+下面统一使用 `Book`、`async_engine`、`get_db` 和路由参数 `db`。完整代码只集中展示一次，后面各小节引用关键片段；片段中的 `await`、`return` 等仍位于对应的异步函数内部。
+
+**运行前提**
+
+- 示例按 Python 3.10+、SQLAlchemy 2.x 和 Pydantic 2.x 写法整理，不代表已经完成 MySQL 运行验证。
+- 事先创建 MySQL 数据库，安装 `fastapi`、`uvicorn`、`sqlalchemy[asyncio]`、`aiomysql`。
+- 在环境变量 `DATABASE_URL` 中配置连接地址，例如 `mysql+aiomysql://USER:PASSWORD@127.0.0.1:3306/FastAPI_first`；替换占位值，密码含特殊字符时需要 URL 编码，不把真实密码写进笔记。
+- 下方内容作为单文件 `main.py` 示例：先执行 `python main.py` 创建尚不存在的表，再执行 `uvicorn main:app --reload` 启动接口。这是学习示例，不是本次整理要执行的命令。
+
+```python
+import asyncio
+import os
+from datetime import datetime
+
+from fastapi import Depends, FastAPI, HTTPException, Query
+from pydantic import BaseModel
+from sqlalchemy import DateTime, Float, String, func, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+
+# 1. 数据库引擎与 ORM 模型
+ASYNC_DATABASE_URL = os.environ["DATABASE_URL"]
+async_engine = create_async_engine(
+    ASYNC_DATABASE_URL,
+    echo=True,
+    pool_size=10,
+    max_overflow=20,
+)
+
+
+class Base(DeclarativeBase):
+    create_time: Mapped[datetime] = mapped_column(
+        DateTime, default=func.now(), comment="创建时间"
+    )
+    update_time: Mapped[datetime] = mapped_column(
+        DateTime,
+        default=func.now(),
+        onupdate=func.now(),
+        comment="修改时间",
+    )
+
+
+class Book(Base):
+    __tablename__ = "book"
+
+    id: Mapped[int] = mapped_column(primary_key=True, comment="书籍id")
+    book_name: Mapped[str] = mapped_column(String(255), comment="书名")
+    author: Mapped[str] = mapped_column(String(255), comment="作者")
+    price: Mapped[float] = mapped_column(Float, comment="价格")
+    publisher: Mapped[str] = mapped_column(String(255), comment="出版社")
+
+
+# 2. 请求模型：与 ORM 模型的职责不同
+class BookBase(BaseModel):
+    id: int
+    bookname: str
+    author: str
+    price: float
+    publisher: str
+
+
+class BookUpdate(BaseModel):
+    bookname: str
+    author: str
+    price: float
+    publisher: str
+
+
+# 3. 会话依赖：统一处理异常回滚与关闭，提交由写操作路由负责
+async def get_db():
+    async with AsyncSession(async_engine, expire_on_commit=False) as session:
+        try:
+            yield session
+        except Exception:
+            await session.rollback()
+            raise
+
+
+# 4. 建表：直接运行脚本时执行，不在每次请求时执行
+async def create_table():
+    try:
+        async with async_engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+    finally:
+        await async_engine.dispose()  # 建表脚本结束前释放连接池
+
+
+# 5. 明确响应字段，供多个查询和更新接口复用
+def book_to_dict(book: Book) -> dict:
+    return {
+        "id": book.id,
+        "book_name": book.book_name,
+        "author": book.author,
+        "price": book.price,
+        "publisher": book.publisher,
+    }
+
+
+app = FastAPI()
+
+
+# 6. 查询列表：排序与分页
+@app.get("/book/books")
+async def get_books(
+    page: int = Query(1, ge=1),
+    page_size: int = Query(10, ge=1, le=50),
+    db: AsyncSession = Depends(get_db),
+):
+    skip = (page - 1) * page_size
+    stmt = select(Book).order_by(Book.id).offset(skip).limit(page_size)
+    result = await db.execute(stmt)
+    books = result.scalars().all()
+    return [book_to_dict(book) for book in books]
+
+
+# 7. 查询单本图书
+@app.get("/book/get_book/{book_id}")
+async def get_book(book_id: int, db: AsyncSession = Depends(get_db)):
+    stmt = select(Book).where(Book.id == book_id)
+    result = await db.execute(stmt)
+    book = result.scalar_one_or_none()
+    if book is None:
+        raise HTTPException(status_code=404, detail="图书不存在")
+    return book_to_dict(book)
+
+
+# 8. 条件查询
+@app.get("/book/search_book")
+async def search_book(db: AsyncSession = Depends(get_db)):
+    stmt = select(Book).where(Book.id.in_([1, 3, 5, 7])).order_by(Book.id)
+    result = await db.execute(stmt)
+    books = result.scalars().all()
+    return [book_to_dict(book) for book in books]
+
+
+# 9. 聚合查询
+@app.get("/book/count")
+async def count_books(db: AsyncSession = Depends(get_db)):
+    result = await db.execute(select(func.count(Book.id)))
+    return {"count": result.scalar()}
+
+
+# 10. 新增：保留视频中由请求提供 id、返回请求模型的方式
+@app.post("/book/add_book")
+async def add_book(book: BookBase, db: AsyncSession = Depends(get_db)):
+    book_obj = Book(
+        id=book.id,
+        book_name=book.bookname,
+        author=book.author,
+        price=book.price,
+        publisher=book.publisher,
+    )
+    db.add(book_obj)
+    try:
+        await db.commit()
+    except IntegrityError:
+        # 抛给 FastAPI 的异常也会传回 get_db，由依赖执行回滚
+        raise HTTPException(status_code=409, detail="图书数据违反数据库约束")
+    return book
+
+
+# 11. 更新：完整替换本例的四个可编辑字段
+@app.put("/book/update_book/{book_id}")
+async def update_book(
+    book_id: int,
+    data: BookUpdate,
+    db: AsyncSession = Depends(get_db),
+):
+    book = await db.get(Book, book_id)
+    if book is None:
+        raise HTTPException(status_code=404, detail="图书不存在")
+    book.book_name = data.bookname
+    book.author = data.author
+    book.price = data.price
+    book.publisher = data.publisher
+    await db.commit()
+    return book_to_dict(book)
+
+
+# 12. 删除
+@app.delete("/book/delete_book/{book_id}")
+async def delete_book(book_id: int, db: AsyncSession = Depends(get_db)):
+    book = await db.get(Book, book_id)
+    if book is None:
+        raise HTTPException(status_code=404, detail="图书不存在")
+    await db.delete(book)
+    await db.commit()
+    return {"message": "图书已删除"}
+
+
+if __name__ == "__main__":
+    asyncio.run(create_table())
+```
+
+**代码中的对象关系**
+
+| 名称 | 是什么 | 主要职责 |
+| --- | --- | --- |
+| `async_engine` | 异步数据库引擎 | 管理连接池，提供数据库访问能力 |
+| `Base` / `Book` | ORM 基类 / 模型类 | 定义通用映射与具体表结构 |
+| `BookBase` / `BookUpdate` | Pydantic 请求模型 | 定义并校验新增 / 更新请求体 |
+| `session` / `db` | 同一个请求内的会话对象 | 执行查询、管理 ORM 对象和事务 |
+| `stmt` / `result` | 查询语句对象 / 执行结果对象 | 分别描述查询与承载结果 |
+| `books` / `book_obj` | ORM 对象列表 / 新建的 ORM 对象 | 分别用于读取结果与准备插入 |
+| `book_to_dict` | 普通 Python 函数 | 从 ORM 对象读取字段，组织响应字典 |
+
+本例查询响应使用 `book_name`，新增接口返回的请求模型使用 `bookname`，这是不同响应写法的教学对比，不表示字段会自动改名。实际项目可以再统一响应模型。
+
+### ORM-建表
+
+#### ORM-创建数据库引擎
+
+`create_async_engine()` 创建异步引擎，通常在应用启动配置阶段创建一次，由后续会话复用，不在每次请求中重建。
+
+```python
+async_engine = create_async_engine(
+    ASYNC_DATABASE_URL, echo=True, pool_size=10, max_overflow=20
+)
+```
+
+- `mysql+aiomysql` 表示使用 MySQL 和异步驱动 `aiomysql`。
+- `echo=True` 输出 SQL 日志，便于学习与调试。
+- `pool_size=10` 是连接池容量配置，不表示启动时立即建立十条连接；`max_overflow=20` 允许高峰时额外借出的连接数。
+- ORM 常规查询使用参数绑定，降低 SQL 注入风险；不代表手工拼接不可信 SQL 也安全。
+
+#### ORM-定义模型类
+
+模型用于描述表结构，并让 SQLAlchemy 识别哪些 Python 对象可以参与 ORM 操作。
+
+```python
+class Book(Base):
+    __tablename__ = "book"
+    book_name: Mapped[str] = mapped_column(String(255), comment="书名")
+```
+
+以上仅摘录完整模型中的书名字段，主键等其余字段见开头完整代码。
+
+| 写法 | 对应含义 |
+| --- | --- |
+| `DeclarativeBase` | 声明式 ORM 基类的基础 |
+| `class Book(Base)` | 继承通用映射字段，定义图书模型 |
+| `__tablename__ = "book"` | 指定数据库表名 |
+| `Mapped[str]` | 声明映射属性的 Python 类型 |
+| `mapped_column(String(255))` | 配置数据库列及其类型 |
+| `Book` / `Book(...)` | 模型类 / 创建该类的实例 |
+
+注意：作者保存字符串，因此本例是 `author: Mapped[str]`，不能把 `String(255)` 的作者列误记为 `Mapped[int]`。
+
+#### ORM-建表
+
+根据模型元数据创建尚不存在的表，避免手写每张表的建表 SQL。
+
+```python
+async with async_engine.begin() as conn:
+    await conn.run_sync(Base.metadata.create_all)
+```
+
+- `Base.metadata` 保存已定义模型的表结构信息。
+- `begin()` 提供带事务上下文的连接；`run_sync()` 适配同步风格的 `create_all` 接口，不是把任意同步阻塞代码变成异步。
+- 传入 `Base.metadata.create_all` 本身，不在这里加 `()` 提前调用。
+- MySQL 数据库须事先存在；`create_all()` 不会自动更新已存在表的结构，不能替代数据库迁移。
+- 完整示例用 `asyncio.run(create_table())` 单独建表，不依赖尚未展开的 FastAPI 生命周期配置。
+
+#### SQLAlchemy ORM 字段约束
+
+类型注解描述 Python 属性，列约束决定数据库允许保存什么数据。
+
+| 配置 | 作用与边界 |
+| --- | --- |
+| `primary_key=True` | 主键，唯一标识记录，不能为 NULL |
+| `nullable=False` / `nullable=True` | 数据库列不允许 / 允许 NULL |
+| `unique=True` | 数据库唯一约束，非空重复值会冲突，不会自动覆盖旧记录 |
+| `Mapped[int]` | 通常推断非空整数列 |
+| `Mapped[int \| None]` | 未显式覆盖时，通常推断可空整数列 |
+| `mapped_column(nullable=...)` | 显式指定可空性，优先于从类型注解推断 |
+
+SQLAlchemy 可从 `Mapped` 推断常见列类型；显式指定 SQL 类型时，也要保持 Python 类型与实际含义一致。
+
+#### 时间默认值与更新时间
+
+使用数据库时间表达式填充时间，避免每次新增和更新都手动赋值。
+
+```python
+create_time: Mapped[datetime] = mapped_column(DateTime, default=func.now())
+update_time: Mapped[datetime] = mapped_column(
+    DateTime, default=func.now(), onupdate=func.now()
+)
+```
+
+- `func.now()` 构造数据库当前时间的 SQL 表达式。
+- `default=func.now()`：由 SQLAlchemy 在 INSERT 未提供该列值时使用该表达式，**不等于把 DEFAULT 写进表结构**。
+- `server_default=func.now()` 才用于声明数据库表结构中的默认表达式；更改模型后，旧表也不会被 `create_all()` 自动修改。
+- `onupdate=func.now()`：SQLAlchemy 发出 UPDATE 且未显式提供该列值时使用的表达式，不等于数据库自动更新时间触发器。
+
+#### 建表总结
+
+创建引擎 → 定义 `Base` 与 `Book` → 收集模型元数据 → 使用连接执行 `create_all`。
+
+引擎负责连接能力，模型负责映射，建表函数负责执行结构创建；三者不是同一个对象。
+
+### ORM-数据处理
+
+#### SQLAlchemy ORM 数据插入
+
+新建 Python 对象后，需要先交给会话管理，再执行插入并提交。
+
+```python
+db.add(book_obj)
+await db.commit()  # 提交前会执行必要的 flush
+```
+
+| 操作 | 作用 | 是否提交事务 |
+| --- | --- | --- |
+| `db.add(book_obj)` | 将新对象加入会话，等待插入 | 否 |
+| `db.add_all([book_a, book_b])` | 将多个对象加入会话 | 否 |
+| `await db.flush()` | 将待处理变更同步到数据库，执行相应 SQL | 否 |
+| `await db.commit()` | 必要时先 flush，再提交当前事务 | 是 |
+| `await db.rollback()` | 撤销当前事务尚未提交的修改 | 否 |
+
+对于本例新建对象，`add()` 本身不执行 INSERT；常见写法是 `add() → commit()`，不必每次显式调用 `flush()`。在后续查询等场景中，也可能发生自动 flush。
+
+#### SQLAlchemy flush() 与自增主键
+
+需要在提交前取得新记录主键，例如继续创建关联记录时，可以显式 flush。
+
+```python
+# 前提：新建 book_obj 时未指定 id，使用数据库自增主键
+db.add(book_obj)
+await db.flush()
+new_id = book_obj.id
+```
+
+- INSERT 后，数据库生成的主键通常会回填到 ORM 对象。
+- 得到 `id` 不等于已经提交；当前事务仍可以回滚。
+- MySQL 已分配的自增 ID 不保证回收，所以 ID 不一定连续。
+- 开头新增路由沿用视频中请求提供 `id` 的方式；如改用自增 ID，应同时调整请求模型与对象创建代码，不能只删一处。
+
+### 数据库事务
+
+#### 数据库事务的原子性（Atomicity）
+
+同一事务中的多条写入应作为一个整体提交；发生错误后回滚当前事务，撤销其中尚未提交的修改。
+
+```python
+# book_a、book_b 是两个新建的 Book 对象
+db.add_all([book_a, book_b])
+await db.commit()
+```
+
+提交可能先执行多条 INSERT；若后面的 INSERT 失败，需要回滚，不能把前面已执行但未提交的 INSERT 当作已持久化。完整示例中，路由异常会传回 `get_db` 执行回滚。
+
+#### SQLAlchemy 事务边界
+
+`commit()` 结束当前事务；后面的 `rollback()` 不会撤销先前已经提交的数据。
+
+```python
+db.add(book_a)
+await db.commit()    # 事务 A 已提交
+db.add(book_b)
+await db.flush()     # 事务 B 已执行 INSERT，但未提交
+await db.rollback()  # 仅撤销事务 B
+```
+
+最终 `book_a` 对应的记录保留，`book_b` 不保留。Session 默认启用 `autobegin`，后续需要数据库访问时可以自动开启新事务；会话生命周期与一次事务的边界并不相同。
+
+#### SQLAlchemy ORM：唯一约束与事务回滚
+
+唯一约束冲突属于数据库完整性错误，通常表现为 `IntegrityError`；它不是“覆盖原有记录”的操作。
+
+```python
+# 独立字段示例，不是向上方 Book 模型额外添加字段
+username: Mapped[str] = mapped_column(String(255), unique=True)
+```
+
+同一事务的两个新对象若使用相同的唯一字段值，后续 flush / commit 可能失败。对 `Book` 而言，主键 `id` 重复也可能触发 `IntegrityError`。
+
+```python
+# 独立的事务处理片段：这里自己负责回滚，不与完整示例重复套用
+try:
+    db.add_all([book_a, book_b])
+    await db.commit()
+except IntegrityError:
+    await db.rollback()
+    raise
+```
+
+`rollback()` 撤销当前事务尚未提交的写入，不会删除事务开始前就已存在的冲突记录。flush 失败后，继续使用同一会话前也需要正确回滚。
+
+### FastAPI 路由中使用 SQLAlchemy ORM
+
+#### AsyncSession：异步数据库会话
+
+Session 用于执行数据库操作、跟踪 ORM 对象和管理事务；不是数据库本身，也不等同于一条连接。
+
+```python
+async with AsyncSession(async_engine, expire_on_commit=False) as session:
+    yield session
+```
+
+- `AsyncSession(...)` 是创建表达式；不同请求各自执行 `get_db` 时，会分别创建会话。
+- `async_engine` 通常共享，但不能据此认为所有请求共用同一个 Session；也不要在并发任务间共享同一个 AsyncSession。
+- `expire_on_commit=False` 避免提交后自动使已加载属性过期，便于异步代码读取它们；不表示会自动加载或刷新所有属性。
+
+#### Depends 注入 Session（依赖注入）
+
+路由声明需要数据库会话，FastAPI 调用依赖来准备这个对象，减少创建与清理逻辑的重复。
+
+```python
+db: AsyncSession = Depends(get_db)
+```
+
+- `db` 是路由参数名；`: AsyncSession` 是预期类型注解，本身不会创建会话。
+- `Depends(get_db)` 指定提供方式，传入函数本身，不写 `get_db()`。
+- 依赖中的 `session` 与路由中的 `db` 名字不同，但在同一次依赖调用中指向同一个对象。
+
+#### get_db() 为什么使用 yield
+
+`yield` 将会话提供给路由后暂停，让路由使用会话；依赖退出时再继续执行清理。
+
+```python
+try:
+    yield session
+except Exception:
+    await session.rollback()
+    raise
+```
+
+- 暂停在 `yield` 时，仍在外层 `async with` 内，尚未关闭会话。
+- 路由传出的异常也可以在 `yield` 处重新抛入依赖，由 `except` 处理。
+- `raise` 不加异常对象，表示继续抛出当前异常，不能回滚后悄悄吞掉错误。
+
+#### AsyncSession 的生命周期与事务职责
+
+本例选择：**写操作路由提交，依赖异常时回滚，外层上下文关闭会话**。
+
+```text
+请求 -> FastAPI 准备依赖 -> 创建 Session -> yield 提供给 db
+     -> 执行路由：查询，或写入后 commit -> 返回响应
+依赖清理阶段 -> 有异常时 rollback -> 退出 async with，关闭 Session
+```
+
+- 退出 `async with` 才会关闭会话，包括经由 `return` 或异常离开的情况；不需要再重复写 `finally: await session.close()`。
+- 自动关闭不是自动提交；清理操作也可能失败，不能把 `finally` 理解为“清理一定成功”。
+- 之前“`yield` 后统一 `commit`”是另一种事务安排，不应与本例的路由提交不加区分地叠加。
+- `yield` 后清理的时机与 FastAPI 版本及依赖 scope 有关；当前默认 request scope 在响应发送后退出，不能一概记成“先清理、再发送响应”。本例将写入提交放在路由返回前。[官方说明](https://fastapi.tiangolo.com/tutorial/dependencies/dependencies-with-yield/)
+
+### ORM-数据库操作-查询
+
+#### select(Book)：构造查询
+
+描述准备查询的模型，尚未访问数据库。
+
+```python
+stmt = select(Book)
+```
+
+`Book` 是模型类，`Book(...)` 才创建实例。`stmt` 保存 SQLAlchemy 查询语句对象，不是查询结果，也不只是普通 SQL 字符串；反复构造语句不等于反复查询。
+
+#### execute()：执行查询
+
+把查询语句交给会话执行，等待数据库访问结果。
+
+```python
+result = await db.execute(stmt)
+```
+
+`db` 来自依赖，`stmt` 来自前面的构造步骤，`result` 是结果对象。本例使用异步会话，因此执行需要 `await`；后面的结果读取不代表再次发送同一条查询。
+
+#### result.scalars()：提取 ORM 对象
+
+从每条结果行中提取一项，默认是第一项，使业务代码可以直接处理选中的对象或字段值。
+
+```python
+book_result = result.scalars()
+```
+
+对于 `select(Book)`，行中这一项是完整的 `Book` 对象。`book_result` 是用于读取提取结果的 `ScalarResult`，不是列表，也不是“第一个图书对象”。
+
+#### scalars() 提取的“第一项”是什么意思
+
+第一项指结果行中的第一项，不是 ORM 对象的第一个属性，也不是只保留第一行。
+
+| 查询写法 | 每行结构示意 | scalars() 默认提取 |
+| --- | --- | --- |
+| `select(Book)` | `(Book对象,)` | 每行的 Book 对象 |
+| `select(Book.id, Book.book_name)` | `(1, "Python入门")` | 每行的 id |
+
+`id`、`book_name` 等是 `Book` 对象内部的属性，不能与结果行中并列的项混为一谈。
+
+#### result.scalars().all()：获取 ORM 对象列表
+
+读取全部剩余的提取结果，形成可以遍历、索引和统计长度的列表。
+
+```python
+books = result.scalars().all()
+# 另一种等价写法：book_result = result.scalars(); books = book_result.all()
+# 两种写法二选一，不要对同一个 result 重复读取
+```
+
+- 对 `select(Book)`，`books` 是对象列表，`books[0]` 才是一个 Book 对象。
+- 无匹配记录时得到 `[]`，不是 `None`；空列表不能直接读取 `books[0]`。
+- 此处 `scalars()`、`all()` 不需要 `await`；`all()` 会消费并关闭当前结果，应复用保存下来的列表。
+- “全部”是本次查询的剩余结果，不会忽略 `where`、`offset`、`limit`。
+
+#### result.scalars().first()：取得第一个 ORM 对象
+
+只需要当前结果中的第一个对象时使用；没有记录则返回 `None`。
+
+```python
+book = result.scalars().first()
+```
+
+有多条也只取第一条，不检查重复；访问 `book.book_name` 前要判断是否为 `None`。本方法会关闭结果，且**不会给已经执行的 SQL 自动添加 LIMIT 1**；需要数据库只返回一条时，应在查询语句中写 `limit(1)`。
+
+#### scalar_one_or_none()：要求结果至多一条
+
+用于业务上应当唯一的查询，既提取对象，又检查结果是否超过一条。
+
+```python
+book = result.scalar_one_or_none()
+```
+
+| 结果数量 | scalars().all() | scalars().first() | scalar_one_or_none() |
+| --- | --- | --- | --- |
+| 0 条 | `[]` | `None` | `None` |
+| 1 条 | 一个对象的列表 | 一个对象 | 一个对象 |
+| 多条 | 全部对象的列表 | 第一个对象 | 抛出 `MultipleResultsFound` |
+
+这些是**分别读取新结果时的比较**，不是对同一个 `result` 连续调用。`scalar_one_or_none()` 不需要先调 `scalars()`，也不会自动添加唯一约束或返回 HTTP 404。
+
+#### where()：为查询添加筛选条件
+
+把条件放入查询语句，由数据库筛选，而不是先取得全部记录再在 Python 中筛选。
+
+```python
+stmt = select(Book).where(Book.id == book_id)
+```
+
+- `Book.id` 表示列；`book_id` 来自路径参数，例如 URL 中的 7。
+- `==` 在这里构造 SQL 比较表达式，不是赋值；`where()` 本身不执行 SQL。
+- 本例按主键相等查询，结果至多一条；不能把所有 `where` 查询都当作至多一条。
+
+完整示例随后读取单个对象，并处理不存在的情况：
+
+```python
+book = result.scalar_one_or_none()
+if book is None:
+    raise HTTPException(status_code=404, detail="图书不存在")
+```
+
+`None` 不等于空列表；抛出异常后，不再执行后面的正常返回。上述判断只处理零条结果，不处理多条结果异常。
+
+#### order_by()：指定查询结果的顺序
+
+给查询加入 ORDER BY，明确列表的排列顺序，也为分页提供基础。
+
+```python
+stmt = select(Book).order_by(Book.id)
+```
+
+默认按整数 id 升序，例如 `2、5、9`。没有指定排序时不能依赖偶然返回的顺序；排序由数据库执行，`all()` 只保留结果顺序，不会修改 id。
+
+#### desc()：指定降序排列
+
+给排序表达式指定降序方向，例如数值从大到小。
+
+```python
+stmt = select(Book).order_by(Book.id.desc())
+```
+
+`Book.id` 指定列，`desc()` 指定方向；去掉 `.desc()` 则恢复默认升序。按 id 降序不等于保证按创建时间从新到旧。
+
+#### limit()：限制查询返回的记录数量
+
+控制本次查询最多返回多少条，而不是筛选某个 id。
+
+```python
+stmt = select(Book).order_by(Book.id.desc()).limit(2)
+```
+
+例如 id 为 `2、5、9`，本次得到 `9、5`。不足两条只返回实际记录；之后的 `all()` 不会取消这个限制。
+
+#### offset()：跳过指定数量的记录
+
+配合排序与 limit，指定从结果中的什么位置开始读取。
+
+```python
+stmt = select(Book).order_by(Book.id.desc()).offset(1).limit(2)
+```
+
+例如排序后是 `9、7、5、2`，跳过 `9`，得到 `7、5`。offset 是**记录条数**，不是 id；`offset(0)` 不跳过，超出范围时列表结果为 `[]`。
+
+#### 使用 offset() 和 limit() 实现按页查询
+
+将页码与每页数量转换成数据库查询的偏移量，避免列表接口一次返回过多数据。
+
+```python
+skip = (page - 1) * page_size
+stmt = select(Book).order_by(Book.id).offset(skip).limit(page_size)
+```
+
+- `page` 从 1 开始，`page - 1` 是前面的页数，乘以每页数量得到跳过条数。
+- 例如 `page=3`、`page_size=3`，需要跳过 6 条，不是从 id 为 6 的记录开始。
+- 路由中的 `Query(1, ge=1)` 限制页码至少为 1；`Query(10, ge=1, le=50)` 限制每页数量为 1 到 50，默认 10。
+- `page=0` 不满足校验，通常返回 422；最后一页可以不足一页，超出已有数据返回空列表。
+- 本例按唯一主键排序，使同一数据状态下的顺序明确；并发增删下的分页一致性不由 offset 单独保证。
+
+#### 将 ORM 对象组织为响应数据
+
+从对象读取属性，明确接口返回哪些字段，避免把数据库存储结构与响应结构混为一谈。
+
+```python
+return [book_to_dict(book) for book in books]
+```
+
+`book_to_dict` 是开头定义的普通函数，只读取属性并返回字典，不会自己执行查询。上面的列表推导式相当于：
+
+```python
+data = []
+for book in books:
+    data.append(book_to_dict(book))
+return data
+```
+
+`books` 中是 ORM 对象，`data` 中是字典；`return` 必须在循环外，否则只处理第一个对象。空列表不进入循环，最终仍返回 `[]`。
+
+#### 条件查询：like、逻辑组合与 in_
+
+在 `where` 中组合条件，仍然由数据库筛选；以下是替换 `stmt` 的不同写法，按需要选择。
+
+```python
+stmt = select(Book).where(Book.author.like("曹%"))
+stmt = select(Book).where((Book.author.like("曹%")) | (Book.price > 100))
+stmt = select(Book).where(Book.id.in_([1, 3, 5, 7]))
+```
+
+| 写法 | 含义 |
+| --- | --- |
+| `like("曹%")` | 以“曹”开头，`%` 匹配零个或多个字符 |
+| `like("曹_")` | “曹”后恰好一个字符，`_` 匹配单个字符 |
+| `条件A & 条件B` | 与，两个条件都满足 |
+| `条件A \| 条件B` | 或，至少一个条件满足 |
+| `~条件` | 对 SQL 条件取反 |
+| `Book.id.in_(id_list)` | id 位于指定集合中 |
+
+组合 SQL 表达式时用 `&`、`|`、`~`，并给比较条件加括号，避免运算优先级问题；不要直接用 Python 的 `and`、`or` 代替。
+
+#### 聚合查询：count、avg、max、min、sum
+
+让数据库计算统计值，此时通常读取数值，而不是 Book 对象。
+
+```python
+result = await db.execute(select(func.count(Book.id)))
+count = result.scalar()
+```
+
+| 表达式 | 用途 |
+| --- | --- |
+| `func.count(Book.id)` | 统计非空 id 数量；主键非空，本例即记录数 |
+| `func.avg(Book.price)` | 平均价格 |
+| `func.max(Book.price)` / `func.min(Book.price)` | 最高 / 最低价格 |
+| `func.sum(Book.price)` | 价格总和 |
+
+`scalar()` 取第一行第一项。这里没有 GROUP BY，普通聚合通常返回一行；空表的 COUNT 为 0，AVG、MAX、MIN、SUM 通常为 NULL，对应 Python 的 `None`。
+
+### ORM-数据库操作-新增
+
+#### 模型类 Book 和 BookBase 的区别
+
+请求模型定义输入契约，ORM 模型定义数据库映射；它们可以字段不同，不能只根据变量名判断类型。
+
+| 对比 | BookBase | Book |
+| --- | --- | --- |
+| 所属工具 | Pydantic | SQLAlchemy |
+| 继承 | `BaseModel` | `Base` |
+| 作用 | 接收并校验请求数据 | 映射数据库表、参与 ORM 操作 |
+| 字段示例 | `bookname: str` | `book_name: Mapped[str]` |
+| 本例实例变量 | `book` | `book_obj` |
+| 能否直接传给 db.add() | 不能 | 可以 |
+
+本例 `BookBase.id` 没有默认值，新增请求必须提供 id；这不是所有新增接口都必须采取的设计。
+
+#### 请求对象转换为 ORM 对象
+
+把通过请求校验的数据复制到目标模型属性，处理两边字段名不同的情况。
+
+```python
+book_obj = Book(
+    id=book.id,
+    book_name=book.bookname,
+    author=book.author,
+    price=book.price,
+    publisher=book.publisher,
+)
+```
+
+`book_name=book.bookname` 的结构是：**目标属性名 = 来源对象.来源属性名**。左边匹配 ORM 属性，右边读取请求对象；若参数改名为 `payload`，只需写 `book_name=payload.bookname`，字段名不会跟着变量名一起改变。
+
+#### 字典解包与字段名对应
+
+函数调用中的 `**字典` 将字典键展开为关键字参数，不会自动重命名字段。
+
+```python
+data = {"author": "李四", "price": 88.0}
+book_obj = Book(**data)  # 等价于 Book(author="李四", price=88.0)
+```
+
+这里只示范 Python 参数展开，缺少本例其他必填列，不能当作完整插入代码。
+
+视频写法 `Book(**book.__dict__)` 在本例中不能直接照搬：请求对象使用 `bookname`，ORM 使用 `book_name`。`__dict__` 是对象内部属性字典，不等于 ORM 对象，也不应当作通用序列化接口；Pydantic 2 的 `model_dump()` 可导出字典，但同样不会自动解决字段名不一致。当前使用上方显式映射最直观。
+
+#### db.add()：将 ORM 对象加入会话
+
+让 Session 跟踪准备插入的新对象，而不是把任意 Python 数据直接写进数据库。
+
+```python
+db.add(book_obj)
+```
+
+判断依据是对象类型，不是变量名：字典和 `BookBase` 实例不能直接作为映射实例交给 `add()`。`AsyncSession.add()` 不需要 `await`，本身既不提交，也不等于已经执行 INSERT。
+
+#### commit()：提交新增事务
+
+在路由成功返回前完成写入提交，使新增结果持久化。
+
+```python
+await db.commit()
+```
+
+commit 会先执行必要的 flush，数据库约束错误可能在这里出现。开头代码把 `IntegrityError` 转成 HTTP 409，并把异常继续传给 `get_db` 执行回滚；不应把数据库异常吞掉后仍返回成功。
+
+#### return book：决定新增接口响应
+
+保存什么与返回什么是两件事，返回值由路由明确选择。
+
+```python
+return book
+```
+
+本例返回的是 `BookBase` 实例，不是 `book_obj`，也不是再次查询数据库。commit 不会改变 `book` 的类型；未在请求模型中定义的 `create_time`、`update_time` 不会因为保存成功就自动出现在这个返回值中。
+
+### ORM-数据库操作-更新
+
+#### 查询 get → 属性赋值 → commit
+
+先按主键找到被会话管理的对象，再修改属性，提交时由 ORM 将变更同步到数据库。
+
+```python
+book = await db.get(Book, book_id)
+if book is None:
+    raise HTTPException(status_code=404, detail="图书不存在")
+book.book_name = data.bookname
+book.author = data.author
+book.price = data.price
+book.publisher = data.publisher
+await db.commit()
+```
+
+- `db.get(Book, book_id)` 按主键读取，可能先命中会话中的对象，没有记录时返回 `None`。
+- `book.book_name` 是实际 ORM 属性；`data.bookname` 是请求字段，不能误写成 `book.bookname`。
+- 查询到的对象已由会话管理，通常不必再次 `add()`；属性赋值不是立即执行 UPDATE。
+- 本例 `BookUpdate` 的四个字段都必填，对应 PUT 的完整字段更新示例，不是 PATCH 的部分更新。
+- 完整代码使用 `expire_on_commit=False` 并显式组织响应，不据此保证所有数据库生成字段都已加载。
+
+### ORM-数据库操作-删除
+
+#### 查询 get → delete → commit
+
+先确认记录存在，再标记删除并提交，避免把“不存在”误当作成功删除。
+
+```python
+book = await db.get(Book, book_id)
+if book is None:
+    raise HTTPException(status_code=404, detail="图书不存在")
+await db.delete(book)
+await db.commit()
+```
+
+`AsyncSession.delete()` 需要 `await`，与 `add()` 不同；它准备删除对象，后续 flush / commit 才执行相应 DELETE，最终是否持久化取决于事务是否成功提交。
+
+### ORM 核心流程速查
+
+| 场景 | 核心流程 |
+| --- | --- |
+| 建表 | 引擎 → 模型 → metadata → create_all |
+| 查询列表 | select → execute → scalars().all() → 组织响应 |
+| 查询单条 | where / get → 一个对象或 None → 必要时返回 404 |
+| 新增 | 请求模型 → ORM 对象 → add → commit |
+| 更新 | get → 属性赋值 → commit |
+| 删除 | get → delete → commit |
+| 异常 | 回滚当前未提交事务 → 继续抛出异常 → 清理会话 |
+
+**始终区分：构造与执行、对象与列表、请求模型与 ORM 模型、flush 与 commit、事务边界与会话生命周期。**
+
+### FastAPI项目-头条新闻
+
+#### 模块化路由
+
+模块化路由就是把每个业务功能的接口拆分到独立文件里，再统一挂载到主应用中。
+
+优势：项目结构更清晰、项目更易维护
+
+```python
+from fastapi import APIRouter
+
+# 创建APIRouter实例
+# prefix 路由前缀(API 接口规范文档)
+# tags 分组 标签
+router = APIRouter(prefix="/api/news", tags=["News"])
+
+
+@router.get("/categories")
+async def get_categories():
+    return {"message":"hello"}
+```
+
+注册路由:
+
+在main.py中添加app.include_router()
+
+```python
+# 挂载路由(注册路由)
+app.include_router(news.router)
+```
+
+从 news 模块取得 router 对象，将其中的接口注册进 app。它不会立即调用分类函数
+
+#### 新闻模块核心功能:
+
+##### 获取新闻分类-接口实现流程
+
+```python
+# 接口实现流程
+# 1. 模块化路由 -> API 接口规范文档
+# 2. 定义模型类 -> 数据库表（数据库设计文档）
+# 3. 在 crud 文件夹里面创建文件，封装操作数据库的方法
+# 4. 在路由处理函数里面调用 crud 封装好的方法，响应结果
+
+@router.get("/categories")
+async def get_categories(skip: int = 0, limit: int = 100):
+    return {
+        "code": 200,
+        "message": "获取新闻分类成功",
+        "data": "新闻分类列表"
+    }
+```
+
+##### **获取新闻分类列表 - 定义模型类**
+
+模型类规范：
+
+➢ 基类，继承 DeclarativeBase
+
+➢ 数据库表模型类，继承基类
+　　★ 属性及类型参照数据库表定义
+
+```python
+class Base(DeclarativeBase):
+    created_at :Mapped[datetime] = mapped_column(
+        DateTime,
+        default=datetime.now(),
+        comment="创建时间"
+    )
+    updated_at :Mapped[datetime] = mapped_column(
+        DateTime,
+        default=datetime.now(),
+        onupdate=datetime.now(),
+        comment="更新时间"
+    )
+
+class Category(Base):
+    __tablename__ = "news_category"
+    # mapped_column()的参数primary_key:主键,autoincrement:自增,comment:描述
+    id : Mapped[int] = mapped_column(Integer,primary_key=True,autoincrement=True,comment="分类ID")
+    name :Mapped[str] = mapped_column(String(50),unique=False,comment="分类名称")
+    sort_order:Mapped[int] = mapped_column(Integer,default=0,comment="排序")
+
+    def __repr__(self) -> str:
+        return f"<Category(id={self.id} name={self.name}, sort_order={self.sort_order})>"
+```
+
+##### 在 crud 文件夹里面创建文件，封装操作数据库的方法
+
+```python
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+from models.news import Category
+
+
+
+async def get_categories(db:AsyncSession, skip: int = 0, limit: int = 100):
+    stmt = select(Category).offset(skip).limit(limit)
+    result = await db.execute(stmt)
+    return result.scalars().all()
+```
+
+##### 在路由处理函数里面调用 crud 封装好的方法，响应结果
+
+```python
+@router.get("/categories")
+async def get_categories(skip: int = 0, limit: int = 100,db: AsyncSession = Depends(get_db)):
+    # 先获取数据库里面新闻分类数据 -> 先定义模型类 -> 封装查询数据的方法
+    categories = await news.get_categories(db, skip, limit)
+
+    return {
+        "code": 200,
+        "message": "获取新闻分类成功",
+        "data": categories
+    }
+```

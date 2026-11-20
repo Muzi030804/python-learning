@@ -4,7 +4,28 @@
 
 max_s = -inf	表示初始化max_s为负无穷,遇到有负数的题目可以这样初始化
 
-min_s = inf	表示初始化min_s为正无穷,
+min_s = inf	表示初始化min_s为正无穷,也可以min = float('inf')
+
+nonlocal : 引用外层函数（非全局）的变量
+
+global : 引用模块级全局变量
+
+```python
+x = 10
+def outer():
+    y = 20
+
+    def inner():
+        global x      # 修改全局变量 x (给予修改权限)
+        nonlocal y    # 修改外层函数变量 y (给予修改权限)
+
+        x += 1
+        y += 1
+
+    inner()
+```
+
+
 
 ## 哈希表
 
@@ -74,6 +95,45 @@ nums[i] in s
 ```
 O(1)
 ```
+
+## 列表(队列)
+
+列表常见删除方式有：
+
+- `list.pop()`：删除并返回末尾元素，O(1)。
+- `list.pop(0)`：删除并返回首个元素，但需要移动其余元素，O(n)。
+- `del list[index]`：按下标删除，不返回元素；删除头部仍是 O(n)。
+- `list.remove(value)`：删除第一个匹配值，需要先查找，O(n)。
+
+对于需要高效删除队首元素，可以使用 `collections.deque`：
+
+- `popleft()`：删除并返回队首元素，O(1)。
+- `pop()`：删除并返回队尾元素，O(1)。
+
+```python
+from collections import deque
+
+queue = deque()
+```
+
+常用操作：
+
+```python
+queue.append(1)      # 从队尾加入
+queue.append(2)
+
+first = queue.popleft()  # 从队首删除并返回，得到 1
+last = queue.pop()       # 从队尾删除并返回，得到 2
+```
+
+判断是否为空：
+
+```python
+if queue:
+    print("非空")
+```
+
+
 
 # 题目
 
